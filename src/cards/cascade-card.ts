@@ -5,6 +5,7 @@ import { compactCard } from './compact-card';
 const VIEW_BOX_X = -195;
 const VIEW_BOX_WIDTH = 683;
 const LOAD_BOTTOM = 385;
+const BATTERY_OFFSET = 45;
 
 /**
  * The lite layout, extended to the left to make room for both meters and the
@@ -20,6 +21,7 @@ export const cascadeCard = (
 		inverterImg,
 		{
 			...data,
+			batteryOffset: BATTERY_OFFSET,
 			viewBoxXLite: String(VIEW_BOX_X),
 			viewBoxWidthLite: String(VIEW_BOX_WIDTH),
 			viewBoxHeightLite: String(

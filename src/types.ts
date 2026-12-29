@@ -652,5 +652,6 @@ export interface DataDto {
 	customGridIconColour;
 	maximumSOC;
 	batteryCount;
+	batteryOffset?: number;
 	cascade?: CascadeData;
 }

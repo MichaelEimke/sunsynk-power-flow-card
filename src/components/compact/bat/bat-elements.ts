@@ -33,6 +33,8 @@ export const renderBatteryElements = (
 	} = data;
 
 	const { auto_scale, show_absolute } = config.battery;
+	const batteryOffset = data.batteryOffset ?? 0;
+	const lineX = 239 - batteryOffset;
 
 	return html`
 		<!-- Battery Elements -->
@@ -41,7 +43,7 @@ export const renderBatteryElements = (
 			style="overflow: visible; display: ${!config.show_battery
 				? 'none'
 				: 'inline'};"
-			x="${config.wide ? '10%' : '0%'}"
+			x="${config.wide ? '10%' : batteryOffset}"
 		>
 			<g>
 				<svg
@@ -1343,7 +1345,9 @@ export const renderBatteryElements = (
 							? 'M 239 250 L 239 285'
 							: compactMode
 								? 'M 239 250 L 239 290'
-								: 'M 239 250 L 239 324',
+								: batteryOffset
+									? `M ${lineX} 250 L ${lineX} 284 Q ${lineX} 294 ${lineX + 10} 294 L 229 294 Q 239 294 239 304 L 239 324`
+									: 'M 239 250 L 239 324',
 						true,
 						config.battery.dynamic_colour ? data.flowBatColour : batteryColour,
 						data.batLineWidth,

@@ -108,8 +108,8 @@ export const renderCascadeGridElements = (
 			: data.stateEnergyCostSell;
 
 	const loadPower = cascade.loadPower ?? 0;
-	const solarShareWidth =
-		loadPower > 0 ? (70 * (cascade.loadSolarPower ?? 0)) / loadPower : 0;
+	const gridShareWidth =
+		loadPower > 0 ? (70 * (cascade.loadGridPower ?? 0)) / loadPower : 0;
 
 	return html`
 		<!-- Cascade Elements -->
@@ -344,8 +344,8 @@ export const renderCascadeGridElements = (
 			${
 				loadPower > 0
 					? svg`
-					<rect x="${NODE_X - 35}" y="298" width="${solarShareWidth}" height="3" fill="${cascade.solarColour}"/>
-					<rect x="${NODE_X - 35 + solarShareWidth}" y="298" width="${70 - solarShareWidth}" height="3" fill="${cascade.gridColour}"/>`
+					<rect x="${NODE_X - 35}" y="298" width="${gridShareWidth}" height="3" fill="${cascade.gridColour}"/>
+					<rect x="${NODE_X - 35 + gridShareWidth}" y="298" width="${70 - gridShareWidth}" height="3" fill="${cascade.solarColour}"/>`
 					: ''
 			}
 			${renderText(
