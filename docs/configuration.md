@@ -251,6 +251,8 @@ battery are not supported.
 | --- | --- | --- | --- |
 | load_name: | Optional | `Heat Pump` | Display name of the load between the meters. |
 | load_icon: | Optional | `mdi:heat-pump` | Any mdi icon. |
+| load2_name: | Optional | `Wallbox` | Display name of the second load between the meters. |
+| load2_icon: | Optional | `mdi:ev-station` | Any mdi icon. |
 | meter1_name: | Optional | `Z1` | Display name of the grid side meter. |
 | meter2_name: | Optional | `Z2` | Display name of the house side meter. |
 | show_daily: | Optional | `false` | Display the daily energy of the load and the daily grid energy of the house. |
@@ -451,6 +453,8 @@ The Modbus registers can be visualised on the `full` card below:
 | day_grid_export_77: | Optional | Daily export of Z1 (kWh). |
 | day_meter2_import: | Optional | Daily import of Z2 (kWh). |
 | day_meter2_export: | Optional | Daily export of Z2 (kWh). |
+| cascade_load2_power: | Optional | Power of a second load between Z1 and Z2, e.g. a wallbox (W). The second load is only displayed if this is set. |
+| day_cascade_load2: | Optional | Daily energy of the second load (kWh). |
 | day_cascade_load_grid: | Optional | Daily grid energy of the load (kWh). Calculated from the meters if omitted. |
 | day_cascade_load_solar: | Optional | Daily solar energy of the load (kWh). Calculated from the meters if omitted. |
 
@@ -466,6 +470,11 @@ daily from solar = day_meter2_export - day_grid_export_77
 essential        = inverter_power_175 + Z2 - aux_power_166
 essential        = solar + battery + Z2 - aux_power_166 (without inverter_power_175)
 ```
+
+With a second load the values above are the sum of both loads, including `day_cascade_load_grid` and `day_cascade_load_solar`.
+The second load is subtracted to get the first one. The meters cannot tell which load used the solar power, so both get the same
+solar share. The daily energy of the first load needs `day_cascade_load2`. Add a wallbox that is connected behind Z2 as an
+additional load (`additional_loads`, `essential_load1-6`) instead.
 
 "Solar" is everything that is supplied from behind Z2, including a discharging battery. `day_load_energy_84` should only contain
 the house, the energy of the load is added to the autarky calculation by the card.

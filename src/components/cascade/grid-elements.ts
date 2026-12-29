@@ -1,7 +1,7 @@
 import { html, svg } from 'lit';
 import { localize } from '../../localize/localize';
 import { Utils } from '../../helpers/utils';
-import { DataDto, sunsynkPowerFlowCardConfig } from '../../types';
+import { CascadeLoad, DataDto, sunsynkPowerFlowCardConfig } from '../../types';
 import { UnitOfEnergy, UnitOfPower } from '../../const';
 import { createTextWithPopup, renderText } from '../../helpers/text-utils';
 import { renderPath } from '../../helpers/render-path';
@@ -15,6 +15,27 @@ const METER1_X = -93;
 const METER2_X = 103;
 const NODE_X = 40;
 const LOAD_TEXT_X = -3;
+// The first load hangs below the line, the second one mirrors it above
+const LOAD_LAYOUTS = [
+	{
+		id: 'cascade',
+		lineEnd: 265,
+		box: 265,
+		bar: 298,
+		icon: 303,
+		name: 374,
+		daily: 318,
+	},
+	{
+		id: 'cascade2',
+		lineEnd: 171,
+		box: 141,
+		bar: 135,
+		icon: 68,
+		name: 62,
+		daily: 80,
+	},
+];
 
 const renderValue = (
 	id: string,
@@ -107,9 +128,122 @@ export const renderCascadeGridElements = (
 			? data.stateEnergyCostBuy
 			: data.stateEnergyCostSell;
 
-	const loadPower = cascade.loadPower ?? 0;
-	const gridShareWidth =
-		loadPower > 0 ? (70 * (cascade.loadGridPower ?? 0)) / loadPower : 0;
+	const hasSecondLoad = cascade.loads.length > 1;
+
+	const renderLoad = (load: CascadeLoad, index: number) => {
+		const layout = LOAD_LAYOUTS[index];
+		const { id } = layout;
+		const power = load.power ?? 0;
+		const gridShareWidth = power > 0 ? (70 * (load.gridPower ?? 0)) / power : 0;
+		const name =
+			index === 0
+				? config.cascade.load_name || localize('common.heat_pump')
+				: config.cascade.load2_name || localize('common.wallbox');
+		const icon =
+			index === 0 ? config.cascade.load_icon : config.cascade.load2_icon;
+		const showDaily =
+			config.cascade.show_daily && (index === 0 || entities.day_cascade_load2);
+
+		return svg`
+			<svg id="${id}-flow" style="overflow: visible">
+				${renderFlow(
+					`${id}-line`,
+					`M ${NODE_X} 218 L ${NODE_X} ${layout.lineEnd}`,
+					load.power,
+					load.colour,
+					load.lineWidth,
+					data.durationCur[id],
+				)}
+			</svg>
+			<rect x="${NODE_X - 35}" y="${layout.box}" width="70" height="30" rx="4.5" ry="4.5"
+				fill="none" stroke="${load.colour}" pointer-events="all"/>
+			${renderValue(
+				`${id}_load_power`,
+				NODE_X,
+				layout.box + 15.7,
+				valueClass,
+				load.colour,
+				formatPower(load.power),
+				index === 0 ? undefined : entities.cascade_load2_power,
+			)}
+			${
+				power > 0
+					? svg`
+					<rect x="${NODE_X - 35}" y="${layout.bar}" width="${gridShareWidth}" height="3" fill="${cascade.gridColour}"/>
+					<rect x="${NODE_X - 35 + gridShareWidth}" y="${layout.bar}" width="${70 - gridShareWidth}" height="3" fill="${cascade.solarColour}"/>`
+					: ''
+			}
+			${renderText(
+				`${id}_load_solar`,
+				LOAD_TEXT_X,
+				layout.box + 8,
+				true,
+				'st3 right-align',
+				cascade.solarColour,
+				`${localize('common.from_solar')} ${formatPower(load.solarPower)}`,
+			)}
+			${renderText(
+				`${id}_load_grid`,
+				LOAD_TEXT_X,
+				layout.box + 22,
+				true,
+				'st3 right-align',
+				cascade.gridColour,
+				`${localize('common.from_grid')} ${formatPower(load.gridPower)}`,
+			)}
+			${renderIcon(undefined, icon, `${id}-icon`, NODE_X - 32, layout.icon, 64, 64)}
+			${renderText(
+				`${id}_load_name`,
+				NODE_X,
+				layout.name,
+				true,
+				'st3 st8',
+				load.colour,
+				name,
+			)}
+			${
+				showDaily
+					? svg`
+					${renderValue(
+						`day_${id}_load_value`,
+						LOAD_TEXT_X,
+						layout.daily,
+						'st10 right-align',
+						load.colour,
+						formatEnergy(load.day),
+						index === 0 ? undefined : entities.day_cascade_load2,
+					)}
+					${renderText(
+						`day_${id}_load`,
+						LOAD_TEXT_X,
+						layout.daily + 14,
+						true,
+						'st3 right-align',
+						load.colour,
+						localize('common.daily_use'),
+					)}
+					${renderValue(
+						`day_${id}_load_solar`,
+						LOAD_TEXT_X,
+						layout.daily + 30,
+						'st3 right-align',
+						cascade.solarColour,
+						`${localize('common.from_solar')} ${formatEnergy(load.daySolar)}`,
+						hasSecondLoad ? undefined : entities.day_cascade_load_solar,
+					)}
+					${renderValue(
+						`day_${id}_load_grid`,
+						LOAD_TEXT_X,
+						layout.daily + 43,
+						'st3 right-align',
+						cascade.gridColour,
+						`${localize('common.from_grid')} ${formatEnergy(load.dayGrid)}`,
+						hasSecondLoad ? undefined : entities.day_cascade_load_grid,
+					)}`
+					: ''
+			}
+		`;
+	};
 
 	return html`
 		<!-- Cascade Elements -->
@@ -148,16 +282,6 @@ export const renderCascadeGridElements = (
 					cascade.meter2Colour,
 					cascade.meter2LineWidth,
 					data.durationCur['meter2'],
-				)}
-			</svg>
-			<svg id="cascade-flow" style="overflow: visible">
-				${renderFlow(
-					'cascade-line',
-					`M ${NODE_X} 218 L ${NODE_X} 265`,
-					cascade.loadPower,
-					cascade.loadColour,
-					cascade.loadLineWidth,
-					data.durationCur['cascade'],
 				)}
 			</svg>
 			<circle cx="${NODE_X}" cy="218" r="3" fill="${gridColour}" />
@@ -320,111 +444,8 @@ export const renderCascadeGridElements = (
 					: ''
 			}
 
-			<!-- Load between the meters -->
-			<rect
-				x="${NODE_X - 35}"
-				y="265"
-				width="70"
-				height="30"
-				rx="4.5"
-				ry="4.5"
-				fill="none"
-				stroke="${cascade.loadColour}"
-				pointer-events="all"
-			/>
-			${renderText(
-				'cascade_load_power',
-				NODE_X,
-				280.7,
-				true,
-				valueClass,
-				cascade.loadColour,
-				formatPower(cascade.loadPower),
-			)}
-			${
-				loadPower > 0
-					? svg`
-					<rect x="${NODE_X - 35}" y="298" width="${gridShareWidth}" height="3" fill="${cascade.gridColour}"/>
-					<rect x="${NODE_X - 35 + gridShareWidth}" y="298" width="${70 - gridShareWidth}" height="3" fill="${cascade.solarColour}"/>`
-					: ''
-			}
-			${renderText(
-				'cascade_load_solar',
-				LOAD_TEXT_X,
-				273,
-				true,
-				'st3 right-align',
-				cascade.solarColour,
-				`${localize('common.from_solar')} ${formatPower(cascade.loadSolarPower)}`,
-			)}
-			${renderText(
-				'cascade_load_grid',
-				LOAD_TEXT_X,
-				287,
-				true,
-				'st3 right-align',
-				cascade.gridColour,
-				`${localize('common.from_grid')} ${formatPower(cascade.loadGridPower)}`,
-			)}
-			${renderIcon(
-				undefined,
-				config.cascade.load_icon,
-				'cascade-icon',
-				NODE_X - 32,
-				303,
-				64,
-				64,
-			)}
-			${renderText(
-				'cascade_load_name',
-				NODE_X,
-				374,
-				true,
-				'st3 st8',
-				cascade.loadColour,
-				config.cascade.load_name || localize('common.heat_pump'),
-			)}
-			${
-				config.cascade.show_daily
-					? svg`
-					${renderText(
-						'day_cascade_load_value',
-						LOAD_TEXT_X,
-						318,
-						true,
-						'st10 right-align',
-						cascade.loadColour,
-						formatEnergy(cascade.dayLoad),
-					)}
-					${renderText(
-						'day_cascade_load',
-						LOAD_TEXT_X,
-						332,
-						true,
-						'st3 right-align',
-						cascade.loadColour,
-						localize('common.daily_use'),
-					)}
-					${renderValue(
-						'day_cascade_load_solar',
-						LOAD_TEXT_X,
-						348,
-						'st3 right-align',
-						cascade.solarColour,
-						`${localize('common.from_solar')} ${formatEnergy(cascade.dayLoadSolar)}`,
-						entities.day_cascade_load_solar,
-					)}
-					${renderValue(
-						'day_cascade_load_grid',
-						LOAD_TEXT_X,
-						361,
-						'st3 right-align',
-						cascade.gridColour,
-						`${localize('common.from_grid')} ${formatEnergy(cascade.dayLoadGrid)}`,
-						entities.day_cascade_load_grid,
-					)}`
-					: ''
-			}
+			<!-- Loads between the meters -->
+			${cascade.loads.map(renderLoad)}
 		</svg>
 	`;
 };

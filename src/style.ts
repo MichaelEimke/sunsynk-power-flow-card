@@ -175,7 +175,12 @@ export const getDynamicStyles = (data) => html`
 		}
 
 		.cascade-icon {
-			color: ${data.cascade?.loadColour} !important;
+			color: ${data.cascade?.loads[0]?.colour} !important;
+			--mdc-icon-size: 60px;
+		}
+
+		.cascade2-icon {
+			color: ${data.cascade?.loads[1]?.colour} !important;
 			--mdc-icon-size: 60px;
 		}
 

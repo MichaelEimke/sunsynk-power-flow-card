@@ -29,6 +29,10 @@ export const renderSolarElements = (
 
 	const { auto_scale, efficiency, mppts, display_mode, invert_flow } =
 		config.solar;
+	const solarOffset = data.solarOffset ?? 0;
+	// Leads from the shifted solar section back to the inverter
+	const inverterX = 239 - solarOffset;
+	const inverterPath = `M ${inverterX} 190 L ${inverterX} 165 Q ${inverterX} 157 ${inverterX - 8} 157 L 247 157 Q 239 157 239 149`;
 
 	return html`
 		<!-- Solar Elements -->
@@ -37,7 +41,7 @@ export const renderSolarElements = (
 			style="overflow: visible; display: ${!config.show_solar
 				? 'none'
 				: 'inline'};"
-			x="${config.wide ? '10%' : '0%'}"
+			x="${config.wide ? '10%' : solarOffset}"
 		>
 			${renderPV('pvtotal', '205', '116.5', data, config)}
 			${renderPV('pv1', mppts === 1 ? '205' : '154', '54.5', data, config)}
@@ -334,7 +338,9 @@ export const renderSolarElements = (
 			${renderPVFlow(
 				'pv1',
 				mppts === 1
-					? 'M 239.23 84 L 239 190'
+					? solarOffset
+						? `M 239 84 L 239 149 Q 239 157 247 157 L ${inverterX - 8} 157 Q ${inverterX} 157 ${inverterX} 165 L ${inverterX} 190`
+						: 'M 239.23 84 L 239 190'
 					: 'M 187 84 L 187 122 Q 187 132 195 132 L 205 132.03',
 				solarColour,
 				data.pv1LineWidth,
@@ -378,7 +384,7 @@ export const renderSolarElements = (
 			)}
 			${renderPVFlow(
 				'solar',
-				'M 239 190 L 239 147',
+				solarOffset ? `${inverterPath} L 239 147` : 'M 239 190 L 239 147',
 				solarColour,
 				data.solarLineWidth,
 				totalPV,
@@ -409,7 +415,7 @@ export const renderSolarElements = (
 			>
 				<svg
 					id="solar_sell_on"
-					x="245"
+					x="${245 - solarOffset}"
 					y="150"
 					width="18"
 					height="18"
@@ -429,7 +435,7 @@ export const renderSolarElements = (
 				</svg>
 				<svg
 					id="solar_sell_off"
-					x="245"
+					x="${245 - solarOffset}"
 					y="150"
 					width="18"
 					height="18"

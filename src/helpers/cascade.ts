@@ -68,3 +68,19 @@ export const energyDifference = (
 	part: number | null,
 ): number | null =>
 	total === null || part === null ? null : Math.max(total - part, 0);
+
+/**
+ * Splits one load by the ratio of all loads. The meters only see the sum, so
+ * the source of a single load is an estimate as soon as there are two.
+ */
+export const shareCascadeLoad = (
+	load: number | null,
+	totalGrid: number | null,
+	total: number | null,
+): { grid: number | null; solar: number | null } => {
+	if (load === null || totalGrid === null || total === null) {
+		return { grid: null, solar: null };
+	}
+	const grid = total > 0 ? Math.round((load * totalGrid) / total) : 0;
+	return { grid, solar: load - grid };
+};

@@ -109,6 +109,9 @@ export class SunSynkCardEditor
 		day_meter2_import: 'Energy imported through Z2 today.',
 		day_meter2_export:
 			'Energy exported through Z2 today. Not needed if the daily solar energy of the load is set.',
+		cascade_load2_power:
+			'Optional: power of a second load between Z1 and Z2, e.g. a wallbox. Leave empty if it is connected behind Z2.',
+		day_cascade_load2: 'Optional: energy used by the second load today.',
 		day_cascade_load_grid:
 			'Optional: grid energy used by the load today. Replaces the calculation from Z1 and Z2.',
 		day_cascade_load_solar:
@@ -1305,6 +1308,8 @@ export class SunSynkCardEditor
 											schema: [
 												{ name: 'load_name', selector: { text: {} } },
 												{ name: 'load_icon', selector: { icon: {} } },
+												{ name: 'load2_name', selector: { text: {} } },
+												{ name: 'load2_icon', selector: { icon: {} } },
 												{ name: 'meter1_name', selector: { text: {} } },
 												{ name: 'meter2_name', selector: { text: {} } },
 												{ name: 'show_daily', selector: { boolean: {} } },
@@ -2001,11 +2006,20 @@ export class SunSynkCardEditor
 																},
 															},
 														},
+														{
+															name: 'cascade_load2_power',
+															selector: {
+																entity: {
+																	device_class: SensorDeviceClass.POWER,
+																},
+															},
+														},
 														...[
 															'day_meter2_import',
 															'day_meter2_export',
 															'day_cascade_load_grid',
 															'day_cascade_load_solar',
+															'day_cascade_load2',
 														].map((name) => ({
 															name,
 															selector: {

@@ -13,6 +13,7 @@ import {
 	CardConfigEntities,
 	CardStyle,
 	CascadeData,
+	CascadeLoad,
 	DataDto,
 	InverterModel,
 	InverterSettings,
@@ -45,6 +46,7 @@ import { globalData } from './helpers/globals';
 import {
 	CascadeLoadFilter,
 	energyDifference,
+	shareCascadeLoad,
 	splitCascadeLoad,
 } from './helpers/cascade';
 import { InverterFactory } from './inverters/inverter-factory';
@@ -93,6 +95,7 @@ export class SunsynkPowerFlowCard extends LitElement {
 	@query('#ne1-flow') ne1Flow?: SVGSVGElement;
 	@query('#meter2-flow') meter2Flow?: SVGSVGElement;
 	@query('#cascade-flow') cascadeFlow?: SVGSVGElement;
+	@query('#cascade2-flow') cascade2Flow?: SVGSVGElement;
 
 	// Visibility/animation management
 	private _intersection?: IntersectionObserver;
@@ -291,6 +294,7 @@ export class SunsynkPowerFlowCard extends LitElement {
 			this.ne1Flow,
 			this.meter2Flow,
 			this.cascadeFlow,
+			this.cascade2Flow,
 		];
 		for (const f of flows) {
 			if (f) fn(f);
@@ -2107,7 +2111,15 @@ export class SunsynkPowerFlowCard extends LitElement {
 						(gridMaxPower.toNum() || Math.abs(nonessentialPower)));
 			this.changeAnimationSpeed(`ne`, speed);
 			if (cascadePower) {
-				this.changeAnimationSpeed(`cascade`, speed);
+				const { load1Power, load2Power } = cascadePower;
+				[load1Power, load2Power].forEach((power, index) =>
+					this.changeAnimationSpeed(
+						index === 0 ? `cascade` : `cascade2`,
+						config.grid.animation_speed -
+							(config.grid.animation_speed - 1) *
+								((power ?? 0) / (gridMaxPower.toNum() || power || 1)),
+					),
+				);
 				this.changeAnimationSpeed(
 					`meter2`,
 					config.grid.animation_speed -
@@ -2584,29 +2596,66 @@ export class SunsynkPowerFlowCard extends LitElement {
 					: batteryShutdown2;
 				break;
 		}
+
 		let cascade: CascadeData | undefined;
 		if (cascadePower && cascadeEnergy) {
-			const { loadPower, loadSolarPower, loadGridPower } = cascadePower;
+			const { load1Power, load2Power, ...cascadeTotals } = cascadePower;
+			const { dayLoad1, dayLoad2, ...cascadeDayTotals } = cascadeEnergy;
 			const cascadeSolarColour = this.colourConvert(config.solar?.colour);
+			const createLoad = (
+				power: number | null,
+				day: number | null,
+			): CascadeLoad => {
+				const powerShare = shareCascadeLoad(
+					power,
+					cascadeTotals.loadGridPower,
+					cascadeTotals.loadPower,
+				);
+				const dayShare = shareCascadeLoad(
+					day,
+					cascadeDayTotals.dayLoadGrid,
+					cascadeDayTotals.dayLoad,
+				);
+				return {
+					power,
+					solarPower: powerShare.solar,
+					gridPower: powerShare.grid,
+					day,
+					daySolar: dayShare.solar,
+					dayGrid: dayShare.grid,
+					colour:
+						(power ?? 0) <= gridOffThreshold
+							? 'grey'
+							: (powerShare.solar ?? 0) > (powerShare.grid ?? 0)
+								? cascadeSolarColour
+								: gridImportColour,
+					lineWidth: !config.grid.max_power
+						? minLineWidth
+						: this.dynamicLineWidth(
+								power ?? 0,
+								gridMaxPower.toNum() || (power ?? 0),
+								maxLineWidth,
+								minLineWidth,
+							),
+				};
+			};
+			const loads = [createLoad(load1Power, dayLoad1)];
+			if (this.hasSecondCascadeLoad) {
+				loads.push(createLoad(load2Power, dayLoad2));
+			}
 			cascade = {
-				...cascadePower,
-				...cascadeEnergy,
+				...cascadeTotals,
+				...cascadeDayTotals,
+				loads,
 				meter2Colour:
 					autoScaledGridPower < -gridOffThreshold
 						? gridExportColour
 						: autoScaledGridPower > gridOffThreshold
 							? gridImportColour
 							: noGridColour,
-				loadColour:
-					(loadPower ?? 0) <= gridOffThreshold
-						? 'grey'
-						: (loadSolarPower ?? 0) > (loadGridPower ?? 0)
-							? cascadeSolarColour
-							: gridImportColour,
 				solarColour: cascadeSolarColour,
 				gridColour: gridImportColour,
 				meter2LineWidth: grid169LineWidth,
-				loadLineWidth: nonessLineWidth,
 			};
 		}
 
@@ -3011,6 +3060,10 @@ export class SunsynkPowerFlowCard extends LitElement {
 
 		const meter1Power = meter1Valid ? meter1 : null;
 		const meter2Power = meter2Valid ? meter2 : null;
+		const load2Power = this.hasSecondCascadeLoad
+			? this._readSensor('cascade_load2_power')
+			: null;
+		const ownLoad2Power = Math.max(load2Power ?? 0, 0);
 		clearTimeout(this._cascadeTimeoutId);
 		if (meter1Power === null || meter2Power === null) {
 			this._cascadeFilter.reset();
@@ -3020,11 +3073,19 @@ export class SunsynkPowerFlowCard extends LitElement {
 				loadPower: null,
 				loadSolarPower: null,
 				loadGridPower: null,
+				load1Power: null,
+				load2Power: load2Power === null ? null : ownLoad2Power,
 			};
 		}
 
 		const now = Date.now();
-		const loadPower = this._cascadeFilter.update(meter1Power, meter2Power, now);
+		// The second load has its own meter, the first one is what remains
+		const remainingPower = this._cascadeFilter.update(
+			meter1Power,
+			meter2Power + ownLoad2Power,
+			now,
+		);
+		const loadPower = remainingPower + ownLoad2Power;
 		// Without new readings nothing else would replace an outdated median
 		const settleTime = this._cascadeFilter.settleTime(now);
 		if (settleTime > 0 && this.isConnected) {
@@ -3040,6 +3101,11 @@ export class SunsynkPowerFlowCard extends LitElement {
 			loadPower,
 			loadSolarPower: solar,
 			loadGridPower: grid,
+			load1Power:
+				this.hasSecondCascadeLoad && load2Power === null
+					? null
+					: remainingPower,
+			load2Power: load2Power === null ? null : ownLoad2Power,
 		};
 	}
 
@@ -3057,14 +3123,22 @@ export class SunsynkPowerFlowCard extends LitElement {
 					this._readSensor('day_meter2_export'),
 					this._readSensor('day_grid_export_77'),
 				);
+		const dayLoad =
+			dayLoadGrid === null || dayLoadSolar === null
+				? null
+				: dayLoadGrid + dayLoadSolar;
+		const dayLoad2 = this.hasSecondCascadeLoad
+			? this._readSensor('day_cascade_load2')
+			: null;
 		return {
 			dayMeter2Import,
 			dayLoadGrid,
 			dayLoadSolar,
-			dayLoad:
-				dayLoadGrid === null || dayLoadSolar === null
-					? null
-					: dayLoadGrid + dayLoadSolar,
+			dayLoad,
+			dayLoad1: this.hasSecondCascadeLoad
+				? energyDifference(dayLoad, dayLoad2)
+				: dayLoad,
+			dayLoad2,
 		};
 	}
 
@@ -3125,6 +3199,11 @@ export class SunsynkPowerFlowCard extends LitElement {
 	// The cascade card is the lite layout with a different grid section
 	get isLiteCard() {
 		return this._config.cardstyle == CardStyle.Lite || this.isCascadeCard;
+	}
+
+	get hasSecondCascadeLoad() {
+		const entity = this._config.entities.cascade_load2_power;
+		return !!entity && entity !== 'none';
 	}
 
 	get isCascadeCard() {

@@ -254,6 +254,8 @@ export interface sunsynkPowerFlowCardConfig extends LovelaceCardConfig {
 	cascade: {
 		load_name: string;
 		load_icon: string;
+		load2_name: string;
+		load2_icon: string;
 		meter1_name: string;
 		meter2_name: string;
 		show_daily: boolean;
@@ -385,6 +387,8 @@ export interface CardConfigEntities {
 	day_meter2_export: string;
 	day_cascade_load_grid: string;
 	day_cascade_load_solar: string;
+	cascade_load2_power: string;
+	day_cascade_load2: string;
 }
 
 export interface InverterSettings {
@@ -395,6 +399,18 @@ export interface InverterSettings {
 }
 
 /** Power in W, energy in Wh, null when a required sensor is unavailable. */
+export interface CascadeLoad {
+	power: number | null;
+	solarPower: number | null;
+	gridPower: number | null;
+	day: number | null;
+	daySolar: number | null;
+	dayGrid: number | null;
+	colour: string;
+	lineWidth: number;
+}
+
+/** The load values are the sum of all loads between the meters. */
 export interface CascadeData {
 	meter1Power: number | null;
 	meter2Power: number | null;
@@ -405,12 +421,11 @@ export interface CascadeData {
 	dayLoad: number | null;
 	dayLoadSolar: number | null;
 	dayLoadGrid: number | null;
+	loads: CascadeLoad[];
 	meter2Colour: string;
-	loadColour: string;
 	solarColour: string;
 	gridColour: string;
 	meter2LineWidth: number;
-	loadLineWidth: number;
 }
 
 export interface DataDto {
@@ -653,5 +668,6 @@ export interface DataDto {
 	maximumSOC;
 	batteryCount;
 	batteryOffset?: number;
+	solarOffset?: number;
 	cascade?: CascadeData;
 }

@@ -156,6 +156,8 @@ export default {
 	cascade: {
 		load_name: '',
 		load_icon: 'mdi:heat-pump',
+		load2_name: '',
+		load2_icon: 'mdi:ev-station',
 		meter1_name: '',
 		meter2_name: '',
 		show_daily: false,

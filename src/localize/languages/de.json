@@ -75,7 +75,8 @@
     "from_solar": "Solar",
     "from_grid": "Netz",
     "daily_use": "VERBRAUCH heute",
-    "daily_house_grid": "HAUS AUS NETZ heute"
+    "daily_house_grid": "HAUS AUS NETZ heute",
+    "wallbox": "Wallbox"
   },
   "errors": {
     "battery": {
@@ -226,6 +227,8 @@
     "day_meter2_export": "Einspeisung Z2 heute",
     "day_cascade_load_grid": "Verbraucher aus Netz heute",
     "day_cascade_load_solar": "Verbraucher aus Solar heute",
+    "cascade_load2_power": "Leistung Verbraucher 2 (zwischen Z1 und Z2)",
+    "day_cascade_load2": "Verbraucher 2 Energie heute",
     "cat_title": {
       "title": "Title Options",
       "general": "General Options",

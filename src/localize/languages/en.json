@@ -75,7 +75,8 @@
     "from_solar": "Solar",
     "from_grid": "Grid",
     "daily_use": "DAILY USE",
-    "daily_house_grid": "DAILY HOUSE FROM GRID"
+    "daily_house_grid": "DAILY HOUSE FROM GRID",
+    "wallbox": "Wallbox"
   },
   "errors": {
     "battery": {
@@ -226,6 +227,8 @@
     "day_meter2_export": "Daily Export Z2",
     "day_cascade_load_grid": "Daily Load Energy from Grid",
     "day_cascade_load_solar": "Daily Load Energy from Solar",
+    "cascade_load2_power": "Load 2 Power (between Z1 and Z2)",
+    "day_cascade_load2": "Daily Load 2 Energy",
     "cat_title": {
       "title": "Title Options",
       "general": "General Options",
