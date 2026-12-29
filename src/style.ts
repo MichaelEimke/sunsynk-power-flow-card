@@ -174,6 +174,11 @@ export const getDynamicStyles = (data) => html`
 			--mdc-icon-size: 70px;
 		}
 
+		.cascade-icon {
+			color: ${data.cascade?.loadColour} !important;
+			--mdc-icon-size: 60px;
+		}
+
 		.grid-icon-small {
 			color: ${data.customGridIconColour} !important;
 			--mdc-icon-size: 32px;

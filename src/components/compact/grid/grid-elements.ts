@@ -13,7 +13,10 @@ import { createTextWithPopup, renderText } from '../../../helpers/text-utils';
 import { renderPath } from '../../../helpers/render-path';
 import { renderCircle } from '../../../helpers/render-circle';
 
-const renderGridIcons = (data: DataDto, config: sunsynkPowerFlowCardConfig) => {
+export const renderGridIcons = (
+	data: DataDto,
+	config: sunsynkPowerFlowCardConfig,
+) => {
 	const isGridConnected = validGridConnected.includes(
 		data.gridStatus.toLowerCase(),
 	);

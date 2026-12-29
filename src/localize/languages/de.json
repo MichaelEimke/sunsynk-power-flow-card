@@ -70,7 +70,12 @@
     "sustain": "Sustain",
     "externalcontrol": "External Control",
     "recharge": "Aufladen",
-    "scheduledrecharge": "Geplantes Aufladen"
+    "scheduledrecharge": "Geplantes Aufladen",
+    "heat_pump": "Wärmepumpe",
+    "from_solar": "Solar",
+    "from_grid": "Netz",
+    "daily_use": "VERBRAUCH heute",
+    "daily_house_grid": "HAUS AUS NETZ heute"
   },
   "errors": {
     "battery": {
@@ -91,7 +96,10 @@
     },
     "essential_power": "Das Essenziell-Stromattribut ist auf 'none' gesetzt. Bitte fügen Sie das Inverter-Power_175-Attribut und die Entity-ID hinzu, damit die Karte diesen Wert berechnen kann.",
     "nonessential_power": "Das Nicht-Essenziell-Stromattribut ist auf 'none' gesetzt. Bitte fügen Sie das Grid-Power_169-Attribut und die Entity-ID hinzu, damit die Karte diesen Wert berechnen kann.",
-    "missing_entity": "Bitte fügen Sie das Attribut und die Entity-ID hinzu"
+    "missing_entity": "Bitte fügen Sie das Attribut und die Entity-ID hinzu",
+    "cascade": {
+      "meters": "Die Kaskadenansicht benötigt die Leistung beider Zähler. Bitte fügen Sie grid_ct_power_172 (Z1) und grid_power_169 (Z2) hinzu."
+    }
   },
   "config": {
     "title": "Title",
@@ -209,6 +217,15 @@
     "custom_label": "Custom Label",
     "soc_decimal_places": "SOC Decimal Places",
     "center_no_grid": "Center content when Grid is hidden",
+    "load_name": "Name des Verbrauchers",
+    "load_icon": "Symbol des Verbrauchers",
+    "meter1_name": "Name Zähler 1 (Z1)",
+    "meter2_name": "Name Zähler 2 (Z2)",
+    "invert_meter2": "Z2-Werte umkehren",
+    "day_meter2_import": "Bezug Z2 heute",
+    "day_meter2_export": "Einspeisung Z2 heute",
+    "day_cascade_load_grid": "Verbraucher aus Netz heute",
+    "day_cascade_load_solar": "Verbraucher aus Solar heute",
     "cat_title": {
       "title": "Title Options",
       "general": "General Options",
@@ -227,7 +244,9 @@
       "gri": "Grid Entities",
       "sensor": "Optional Sensors",
       "bat1": "Battery 1",
-      "bat2": "Battery 2"
+      "bat2": "Battery 2",
+      "cascade": "Kaskade: Optionen",
+      "cas": "Kaskade: Entitäten"
     },
     "disable_animations": "Disable Flow Animations"
   }

@@ -100,6 +100,19 @@ export class SunSynkCardEditor
 		remaining_energy_to_shutdown:
 			'Show remaining energy of the battery until it shuts down.',
 		invert_flow: 'Invert the direction of power flow.',
+		load_icon: 'Icon of the load between both meters.',
+		invert_meter2:
+			'Enable if the Z2 sensor provides a negative number for import and a positive number for export.',
+		grid_ct_power_172: 'Grid power. Cascade card: power of Z1 (grid side).',
+		grid_power_169:
+			'Grid power at the inverter. Cascade card: power of Z2 (house side).',
+		day_meter2_import: 'Energy imported through Z2 today.',
+		day_meter2_export:
+			'Energy exported through Z2 today. Not needed if the daily solar energy of the load is set.',
+		day_cascade_load_grid:
+			'Optional: grid energy used by the load today. Replaces the calculation from Z1 and Z2.',
+		day_cascade_load_solar:
+			'Optional: solar energy used by the load today. Replaces the calculation from Z1 and Z2.',
 		linear_gradient: 'Display battery SOC as a linear gradient.',
 		invert_load:
 			'Set to true if your sensor provides a negative number when the load is drawing power',
@@ -551,6 +564,7 @@ export class SunSynkCardEditor
 		}
 
 		const sanitizedConfig = this._sanitizedConfig();
+		const isCascade = this._config.cardstyle === CardStyle.Cascade;
 
 		return html`
 			<ha-form
@@ -1279,6 +1293,28 @@ export class SunSynkCardEditor
 								},
 							]
 						: []),
+					...(isCascade
+						? [
+								{
+									type: 'expandable',
+									title: this._title('cascade'),
+									schema: [
+										{
+											name: 'cascade',
+											type: 'grid',
+											schema: [
+												{ name: 'load_name', selector: { text: {} } },
+												{ name: 'load_icon', selector: { icon: {} } },
+												{ name: 'meter1_name', selector: { text: {} } },
+												{ name: 'meter2_name', selector: { text: {} } },
+												{ name: 'show_daily', selector: { boolean: {} } },
+												{ name: 'invert_meter2', selector: { boolean: {} } },
+											],
+										},
+									],
+								},
+							]
+						: []),
 					{
 						type: 'expandable',
 						title: this._title('entities'),
@@ -1938,6 +1974,52 @@ export class SunSynkCardEditor
 									},
 								],
 							},
+							...(isCascade
+								? [
+										{
+											type: 'expandable',
+											title: this._title('cas'),
+											schema: [
+												{
+													name: 'entities',
+													type: 'grid',
+													column_min_width: '100%',
+													schema: [
+														{
+															name: 'grid_ct_power_172',
+															selector: {
+																entity: {
+																	device_class: SensorDeviceClass.POWER,
+																},
+															},
+														},
+														{
+															name: 'grid_power_169',
+															selector: {
+																entity: {
+																	device_class: SensorDeviceClass.POWER,
+																},
+															},
+														},
+														...[
+															'day_meter2_import',
+															'day_meter2_export',
+															'day_cascade_load_grid',
+															'day_cascade_load_solar',
+														].map((name) => ({
+															name,
+															selector: {
+																entity: {
+																	device_class: SensorDeviceClass.ENERGY,
+																},
+															},
+														})),
+													],
+												},
+											],
+										},
+									]
+								: []),
 						],
 					},
 				]}
@@ -2003,7 +2085,7 @@ export class SunSynkCardEditor
 			case 'three_phase': {
 				const on = Boolean(
 					cfg?.inverter &&
-						(cfg.inverter as Record<string, unknown>).three_phase,
+					(cfg.inverter as Record<string, unknown>).three_phase,
 				);
 				const v = on ? '3P' : '1P';
 				return `${base} (${v})`;

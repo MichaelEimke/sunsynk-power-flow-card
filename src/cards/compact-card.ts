@@ -13,6 +13,7 @@ export const compactCard = (
 	config: sunsynkPowerFlowCardConfig,
 	inverterImg: string,
 	data: DataDto,
+	renderGrid = renderGridElements,
 ) => {
 	const titleKey = config.title
 		? `${config.title}|${config.title_colour ?? ''}|${config.title_size ?? ''}`
@@ -54,7 +55,7 @@ export const compactCard = (
 					${renderBatteryElements(data, config)}
 
 					<!-- Grid Elements -->
-					${renderGridElements(data, config)}
+					${renderGrid(data, config)}
 
 					<!-- Load Elements -->
 					${renderLoadElements(data, config)}

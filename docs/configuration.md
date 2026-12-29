@@ -10,7 +10,7 @@ The card can be configured through the following attributes:
 | Attribute              | Requirement  | Default                                             | Description                                                                                                                                                                                        |
 | ---------------------- | ------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | type:                  | **Required** | `custom:sunsynk-power-flow-card`                    | The custom card.                                                                                                                                                                                   |
-| cardstyle:             | **Required** | `lite`                                              | Selects the card layout that is used `compact`, `lite` or `full`.                                                                                                                                  |
+| cardstyle:             | **Required** | `lite`                                              | Selects the card layout that is used `compact`, `lite`, `full` or `cascade`.                                                                                                                                  |
 | large_font:            | Optional     | `false`                                             | Increases font size of sensor data.                                                                                                                                                                |
 | wide:                  | Optional     | `false`                                             | Display the card content for wide screen format (16:9).                                                                                                                                            |
 | title:                 | Optional     |                                                     | Set the card title i.e. Inverter One.                                                                                                                                                              |
@@ -33,6 +33,7 @@ The card can be configured through the following attributes:
 | solar:                 | Optional     | See optional [Solar](#solar) attributes below       | List of solar attributes.                                                                                                                                                                          |
 | load:                  | Optional     | See optional [Load](#load) attributes below         | List of load attributes.                                                                                                                                                                           |
 | grid:                  | Optional     | See optional [Grid](#grid) attributes below         | List of grid attributes.                                                                                                                                                                           |
+| cascade: | Optional | See optional [Cascade](#cascade) attributes below | List of cascade attributes. Only used by the `cascade` card. |
 | entities:              | **Required** | See required [Entities](#entities) attributes below | List of sensor entities.                                                                                                                                                                           |
 
 ### Inverter
@@ -240,6 +241,21 @@ These attributes are only needed if `show_solar` is set to `true`.
 | navigate:              | Optional    |                 | Sets the navigation path when clicking on the grid image. Can be used to link to other dashboards and views e.g. `/lovelace/1.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | invert_flow:           | Optional    | `false`         | Inverts the animated flow.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
+### Cascade
+
+The `cascade` card shows two meters in series (German: Kaskadenschaltung) with a controllable load, usually a heat pump,
+between them: grid - Z1 - load - Z2 - house. It uses the `lite` layout for everything behind Z2. The `wide` layout and a second
+battery are not supported.
+
+| Attribute | Requirement | Default | Description |
+| --- | --- | --- | --- |
+| load_name: | Optional | `Heat Pump` | Display name of the load between the meters. |
+| load_icon: | Optional | `mdi:heat-pump` | Any mdi icon. |
+| meter1_name: | Optional | `Z1` | Display name of the grid side meter. |
+| meter2_name: | Optional | `Z2` | Display name of the house side meter. |
+| show_daily: | Optional | `false` | Display the daily energy of the load and the daily grid energy of the house. |
+| invert_meter2: | Optional | `false` | Set to `true` if Z2 reports a negative number for import and a positive number for export. Use `invert_grid` for Z1. |
+
 ### Entities
 
 The entity attributes below have been appended with the Modbus register # e.g. `pv2_power_187` to indicate which Sunsynk
@@ -424,3 +440,33 @@ If `three_phase:true`
 The Modbus registers can be visualised on the `full` card below:
 
 ![sunsynk_reg](https://github.com/user-attachments/assets/2c42a4e7-b4a2-4dd3-b019-14e1bd642d68)
+
+#### Cascade Entities
+
+| Attribute | Requirement | Description |
+| --- | --- | --- |
+| grid_ct_power_172: | **Required** | Power of Z1 (W). Positive for import, negative for export. |
+| grid_power_169: | **Required** | Power of Z2 (W). Positive for import, negative for export. |
+| day_grid_import_76: | Optional | Daily import of Z1 (kWh). |
+| day_grid_export_77: | Optional | Daily export of Z1 (kWh). |
+| day_meter2_import: | Optional | Daily import of Z2 (kWh). |
+| day_meter2_export: | Optional | Daily export of Z2 (kWh). |
+| day_cascade_load_grid: | Optional | Daily grid energy of the load (kWh). Calculated from the meters if omitted. |
+| day_cascade_load_solar: | Optional | Daily solar energy of the load (kWh). Calculated from the meters if omitted. |
+
+If `three_phase: true` Z1 is `grid_ct_power_total`, or the sum of `grid_ct_power_172`, `grid_ct_power_L2` and `grid_ct_power_L3`.
+Keep `three_phase: false` if `grid_ct_power_172` already is the total of all phases.
+
+```
+load power       = Z1 - Z2 (median of the latest readings, as the meters do not report simultaneously)
+load from grid   = min(max(Z1, 0), load power)
+load from solar  = load power - load from grid
+daily from grid  = day_grid_import_76 - day_meter2_import
+daily from solar = day_meter2_export - day_grid_export_77
+essential        = inverter_power_175 + Z2 - aux_power_166
+essential        = solar + battery + Z2 - aux_power_166 (without inverter_power_175)
+```
+
+"Solar" is everything that is supplied from behind Z2, including a discharging battery. `day_load_energy_84` should only contain
+the house, the energy of the load is added to the autarky calculation by the card.
+

@@ -153,4 +153,12 @@ export default {
 		navigate: '',
 		invert_flow: false,
 	},
+	cascade: {
+		load_name: '',
+		load_icon: 'mdi:heat-pump',
+		meter1_name: '',
+		meter2_name: '',
+		show_daily: false,
+		invert_meter2: false,
+	},
 };

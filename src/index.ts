@@ -10,7 +10,9 @@ import { customElement, property, query } from 'lit/decorators.js';
 import { HomeAssistant, LovelaceCardEditor } from 'custom-card-helpers';
 import { styles } from './style';
 import {
+	CardConfigEntities,
 	CardStyle,
+	CascadeData,
 	DataDto,
 	InverterModel,
 	InverterSettings,
@@ -38,7 +40,13 @@ import merge from 'lodash.merge';
 import { Utils } from './helpers/utils';
 import { fullCard } from './cards/full-card';
 import { compactCard } from './cards/compact-card';
+import { cascadeCard } from './cards/cascade-card';
 import { globalData } from './helpers/globals';
+import {
+	CascadeLoadFilter,
+	energyDifference,
+	splitCascadeLoad,
+} from './helpers/cascade';
 import { InverterFactory } from './inverters/inverter-factory';
 import { BatteryIconManager } from './helpers/battery-icon-manager';
 import {
@@ -83,6 +91,8 @@ export class SunsynkPowerFlowCard extends LitElement {
 	@query('#aux-flow') auxFlow?: SVGSVGElement;
 	@query('#ne-flow') neFlow?: SVGSVGElement;
 	@query('#ne1-flow') ne1Flow?: SVGSVGElement;
+	@query('#meter2-flow') meter2Flow?: SVGSVGElement;
+	@query('#cascade-flow') cascadeFlow?: SVGSVGElement;
 
 	// Visibility/animation management
 	private _intersection?: IntersectionObserver;
@@ -112,6 +122,9 @@ export class SunsynkPowerFlowCard extends LitElement {
 	private _entityCache: Map<string, CustomEntity> = new Map();
 	// Cache for colour conversions
 	private _colorCache: Map<string, string> = new Map();
+
+	private _cascadeFilter = new CascadeLoadFilter();
+	private _cascadeTimeoutId: number | undefined;
 
 	// Track last seen HA theme to refresh theme-dependent colours
 	private _lastTheme: string | undefined;
@@ -210,6 +223,7 @@ export class SunsynkPowerFlowCard extends LitElement {
 			clearTimeout(this._timeoutId);
 			this._timeoutId = undefined;
 		}
+		clearTimeout(this._cascadeTimeoutId);
 		// Clean up visibility listeners/observers
 		if (this._intersection) {
 			this._intersection.disconnect();
@@ -275,6 +289,8 @@ export class SunsynkPowerFlowCard extends LitElement {
 			this.auxFlow,
 			this.neFlow,
 			this.ne1Flow,
+			this.meter2Flow,
+			this.cascadeFlow,
 		];
 		for (const f of flows) {
 			if (f) fn(f);
@@ -801,7 +817,9 @@ export class SunsynkPowerFlowCard extends LitElement {
 			? stateInverterPower.toPower()
 			: 0;
 		const autoScaledGridPower = config.entities?.grid_power_169
-			? stateGridPower.toPower()
+			? stateGridPower.toPower(
+					this.isCascadeCard && config.cascade.invert_meter2,
+				)
 			: 0;
 
 		const invertLoad = this._computed.load.invertLoad;
@@ -1062,7 +1080,20 @@ export class SunsynkPowerFlowCard extends LitElement {
 					: stateNonessentialPower.toPower();
 		}
 
-		const essentialPower =
+		const cascadePower = this.isCascadeCard
+			? this._getCascadePower(totalGridPower, autoScaledGridPower)
+			: undefined;
+		if (cascadePower) {
+			nonessentialPower = cascadePower.loadPower ?? 0;
+		}
+		// Grid power that reaches the house, without loads in front of it
+		const houseGridPower = cascadePower
+			? autoScaledGridPower
+			: totalGridPower - nonessentialPower;
+		// Grid power used to colour the house and battery flows
+		const sourceGridPower = cascadePower ? autoScaledGridPower : totalGridPower;
+
+		let essentialPower =
 			essential_power === 'none' || !essential_power
 				? threePhase === true &&
 					config.entities.load_power_L1 &&
@@ -1334,6 +1365,23 @@ export class SunsynkPowerFlowCard extends LitElement {
 
 		const batteryPowerTotal =
 			batteryCount === 2 ? batteryPower + battery2Power : batteryPower;
+
+		if (
+			cascadePower &&
+			(!essential_power || essential_power === 'none') &&
+			(!config.entities.inverter_power_175 ||
+				config.entities.inverter_power_175 === 'none') &&
+			!config.entities.load_power_L1
+		) {
+			const batterySupply =
+				config.battery.invert_flow === true
+					? -batteryPowerTotal
+					: batteryPowerTotal;
+			essentialPower = Math.max(
+				totalPV + batterySupply + autoScaledGridPower - auxPower,
+				0,
+			);
+		}
 
 		//calculate battery capacity
 		let batteryCapacity: number = 0;
@@ -1723,12 +1771,18 @@ export class SunsynkPowerFlowCard extends LitElement {
 		const totalDayBatteryCharge =
 			stateDayBatteryCharge.toNum() + stateDayBattery2Charge.toNum();
 
+		const cascadeEnergy = this.isCascadeCard
+			? this._getCascadeEnergy()
+			: undefined;
+
 		//Autarky in Percent = Home Production / Home Consumption
 		//Ratio in Percent = Home Consumption / Home Production
 		const productionEnergy =
 			stateDayPVEnergy.toNum() + totalDayBatteryDischarge;
 		const consumptionEnergy =
-			stateDayLoadEnergy.toNum() + totalDayBatteryCharge;
+			stateDayLoadEnergy.toNum() +
+			totalDayBatteryCharge +
+			(cascadeEnergy?.dayLoad ?? 0) / 1000;
 		const autarkyEnergy =
 			consumptionEnergy != 0
 				? Math.max(
@@ -2052,6 +2106,16 @@ export class SunsynkPowerFlowCard extends LitElement {
 					(Math.abs(nonessentialPower) /
 						(gridMaxPower.toNum() || Math.abs(nonessentialPower)));
 			this.changeAnimationSpeed(`ne`, speed);
+			if (cascadePower) {
+				this.changeAnimationSpeed(`cascade`, speed);
+				this.changeAnimationSpeed(
+					`meter2`,
+					config.grid.animation_speed -
+						(config.grid.animation_speed - 1) *
+							(Math.abs(autoScaledGridPower) /
+								(gridMaxPower.toNum() || Math.abs(autoScaledGridPower) || 1)),
+				);
+			}
 		}
 
 		//Calculate dynamic colour for load icon based on the contribution of the power source (battery, grid, solar) supplying the load
@@ -2129,7 +2193,7 @@ export class SunsynkPowerFlowCard extends LitElement {
 			pvPercentage = Utils.toNum(Math.min(pvPercentageRaw, 100), 0);
 			batteryPercentage = Utils.toNum(Math.min(batteryPercentageRaw, 100), 0);
 			gridPercentage =
-				totalGridPower > 0 ? 100 - (pvPercentage + batteryPercentage) : 0;
+				sourceGridPower > 0 ? 100 - (pvPercentage + batteryPercentage) : 0;
 		}
 
 		//console.log(`${pvPercentage} % PVPercentage, ${batteryPercentage} % BatteryPercentage, ${gridPercentage} % GridPercentage`);
@@ -2147,12 +2211,12 @@ export class SunsynkPowerFlowCard extends LitElement {
 		const gridPercentageRawBat =
 			(config.battery.invert_flow === true
 				? batteryPower <= 0
-				: batteryPower >= 0) || totalGridPower <= 0
+				: batteryPower >= 0) || sourceGridPower <= 0
 				? 0
 				: priorityLoad === 'on'
 					? totalPV - essentialPower >= Math.abs(batteryPowerTotal)
 						? 0
-						: ((totalGridPower - Math.max(essentialPower - totalPV, 0)) /
+						: ((sourceGridPower - Math.max(essentialPower - totalPV, 0)) /
 								Math.abs(batteryPowerTotal)) *
 							100
 					: totalPV >= Math.abs(batteryPowerTotal)
@@ -2241,14 +2305,14 @@ export class SunsynkPowerFlowCard extends LitElement {
 		switch (true) {
 			case pvPercentageRaw >= 100 &&
 				batteryPercentageRaw <= 5 &&
-				totalGridPower - nonessentialPower < 50 &&
+				houseGridPower < 50 &&
 				config.load.dynamic_icon:
 				essIcon = icons.essPv;
 				essIconSize = 1;
 				break;
 			case batteryPercentageRaw >= 100 &&
 				pvPercentageRaw <= 5 &&
-				totalGridPower - nonessentialPower < 50 &&
+				houseGridPower < 50 &&
 				config.load.dynamic_icon:
 				essIcon = icons.essBat;
 				essIconSize = 0;
@@ -2520,6 +2584,32 @@ export class SunsynkPowerFlowCard extends LitElement {
 					: batteryShutdown2;
 				break;
 		}
+		let cascade: CascadeData | undefined;
+		if (cascadePower && cascadeEnergy) {
+			const { loadPower, loadSolarPower, loadGridPower } = cascadePower;
+			const cascadeSolarColour = this.colourConvert(config.solar?.colour);
+			cascade = {
+				...cascadePower,
+				...cascadeEnergy,
+				meter2Colour:
+					autoScaledGridPower < -gridOffThreshold
+						? gridExportColour
+						: autoScaledGridPower > gridOffThreshold
+							? gridImportColour
+							: noGridColour,
+				loadColour:
+					(loadPower ?? 0) <= gridOffThreshold
+						? 'grey'
+						: (loadSolarPower ?? 0) > (loadGridPower ?? 0)
+							? cascadeSolarColour
+							: gridImportColour,
+				solarColour: cascadeSolarColour,
+				gridColour: gridImportColour,
+				meter2LineWidth: grid169LineWidth,
+				loadLineWidth: nonessLineWidth,
+			};
+		}
+
 		/**
 		 * The current structure of this data object is intentional, but it is considered temporary.
 		 * There is a need to evaluate the data being passed, as there might be duplication.
@@ -2764,10 +2854,11 @@ export class SunsynkPowerFlowCard extends LitElement {
 			customGridIconColour,
 			maximumSOC,
 			batteryCount,
+			cascade,
 		};
 
 		let template: TemplateResult | null = null;
-		let variantKey: 'full' | 'compact' | undefined;
+		let variantKey: 'full' | 'compact' | 'cascade' | undefined;
 
 		// loadN_name doubles as either a literal label or an entity id (same pattern as loadN_icon):
 		// if the value resolves to a known entity, that entity's state is used as the name.
@@ -2806,6 +2897,9 @@ export class SunsynkPowerFlowCard extends LitElement {
 		if (this.isFullCard) {
 			variantKey = 'full';
 			template = fullCard(configWithResolvedLoad, inverterImg, data);
+		} else if (this.isCascadeCard) {
+			variantKey = 'cascade';
+			template = cascadeCard(configWithResolvedLoad, inverterImg, data);
 		} else if (this.isLiteCard || this.isCompactCard) {
 			variantKey = 'compact';
 			template = compactCard(configWithResolvedLoad, inverterImg, data);
@@ -2890,6 +2984,90 @@ export class SunsynkPowerFlowCard extends LitElement {
 		return converted;
 	}
 
+	/** Sensor value in W or Wh, null when it is not configured or has no number. */
+	private _readSensor(
+		key: keyof CardConfigEntities,
+		invert = false,
+	): number | null {
+		const id = this._config.entities[key];
+		const state = id ? this.hass.states[id]?.state : undefined;
+		const entity = this.getEntity(`entities.${key}`);
+		return !state || !Number.isFinite(Number(state))
+			? null
+			: entity.toPower(invert);
+	}
+
+	private _getCascadePower(meter1: number, meter2: number) {
+		const { entities, inverter } = this._config;
+		const meter1Keys: (keyof CardConfigEntities)[] = !inverter.three_phase
+			? ['grid_ct_power_172']
+			: entities.grid_ct_power_total
+				? ['grid_ct_power_total']
+				: ['grid_ct_power_172', 'grid_ct_power_L2', 'grid_ct_power_L3'];
+		const meter1Valid = meter1Keys
+			.filter((key) => entities[key] && entities[key] !== 'none')
+			.every((key) => this._readSensor(key) !== null);
+		const meter2Valid = this._readSensor('grid_power_169') !== null;
+
+		const meter1Power = meter1Valid ? meter1 : null;
+		const meter2Power = meter2Valid ? meter2 : null;
+		clearTimeout(this._cascadeTimeoutId);
+		if (meter1Power === null || meter2Power === null) {
+			this._cascadeFilter.reset();
+			return {
+				meter1Power,
+				meter2Power,
+				loadPower: null,
+				loadSolarPower: null,
+				loadGridPower: null,
+			};
+		}
+
+		const now = Date.now();
+		const loadPower = this._cascadeFilter.update(meter1Power, meter2Power, now);
+		// Without new readings nothing else would replace an outdated median
+		const settleTime = this._cascadeFilter.settleTime(now);
+		if (settleTime > 0 && this.isConnected) {
+			this._cascadeTimeoutId = window.setTimeout(
+				() => this.requestUpdate(),
+				settleTime,
+			);
+		}
+		const { grid, solar } = splitCascadeLoad(meter1Power, loadPower);
+		return {
+			meter1Power,
+			meter2Power,
+			loadPower,
+			loadSolarPower: solar,
+			loadGridPower: grid,
+		};
+	}
+
+	private _getCascadeEnergy() {
+		const dayMeter2Import = this._readSensor('day_meter2_import');
+		const dayLoadGrid = this._config.entities.day_cascade_load_grid
+			? this._readSensor('day_cascade_load_grid')
+			: energyDifference(
+					this._readSensor('day_grid_import_76'),
+					dayMeter2Import,
+				);
+		const dayLoadSolar = this._config.entities.day_cascade_load_solar
+			? this._readSensor('day_cascade_load_solar')
+			: energyDifference(
+					this._readSensor('day_meter2_export'),
+					this._readSensor('day_grid_export_77'),
+				);
+		return {
+			dayMeter2Import,
+			dayLoadGrid,
+			dayLoadSolar,
+			dayLoad:
+				dayLoadGrid === null || dayLoadSolar === null
+					? null
+					: dayLoadGrid + dayLoadSolar,
+		};
+	}
+
 	changeAnimationSpeed(el: string, speedRaw: number) {
 		if (this._config.disable_animations === true) return;
 
@@ -2944,8 +3122,13 @@ export class SunsynkPowerFlowCard extends LitElement {
 		return this._config.cardstyle == CardStyle.Compact;
 	}
 
+	// The cascade card is the lite layout with a different grid section
 	get isLiteCard() {
-		return this._config.cardstyle == CardStyle.Lite;
+		return this._config.cardstyle == CardStyle.Lite || this.isCascadeCard;
+	}
+
+	get isCascadeCard() {
+		return this._config.cardstyle == CardStyle.Cascade;
 	}
 
 	get isFullCard() {
@@ -3077,15 +3260,27 @@ export class SunsynkPowerFlowCard extends LitElement {
 			throw Error(localize('errors.grid.show_daily'));
 		}
 
+		const isCascade = config.cardstyle === CardStyle.Cascade;
 		if (
-			(config &&
+			isCascade &&
+			['grid_ct_power_172', 'grid_power_169'].some(
+				(key) => !config.entities?.[key] || config.entities[key] === 'none',
+			)
+		) {
+			throw Error(localize('errors.cascade.meters'));
+		}
+
+		// The cascade card can derive the house consumption without an inverter sensor
+		if (
+			!isCascade &&
+			((config &&
 				config.entities &&
 				config.entities.essential_power === 'none' &&
 				!config.entities.inverter_power_175) ||
-			(config &&
-				config.entities &&
-				config.entities.essential_power === 'none' &&
-				config.entities.inverter_power_175 === 'none')
+				(config &&
+					config.entities &&
+					config.entities.essential_power === 'none' &&
+					config.entities.inverter_power_175 === 'none'))
 		) {
 			throw Error(localize('errors.essential_power'));
 		}
@@ -3123,6 +3318,11 @@ export class SunsynkPowerFlowCard extends LitElement {
 		const customConfig: sunsynkPowerFlowCardConfig = config;
 
 		this._config = merge({}, defaultConfig, customConfig);
+		if (isCascade) {
+			this._config.wide = false;
+			this._config.show_grid = true;
+		}
+		this._cascadeFilter.reset();
 
 		// Precompute frequently used config-derived values
 		const cfg = this._config;

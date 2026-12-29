@@ -70,7 +70,12 @@
     "sustain": "Sustain",
     "externalcontrol": "External Control",
     "recharge": "Recharge",
-    "scheduledrecharge": "Scheduled Recharge"
+    "scheduledrecharge": "Scheduled Recharge",
+    "heat_pump": "Heat Pump",
+    "from_solar": "Solar",
+    "from_grid": "Grid",
+    "daily_use": "DAILY USE",
+    "daily_house_grid": "DAILY HOUSE FROM GRID"
   },
   "errors": {
     "battery": {
@@ -91,7 +96,10 @@
     },
     "essential_power": "The essential_power attribute is set to none. Please include the inverter_power_175 attribute and entity ID in order for the card to calculate this value.",
     "nonessential_power": "The nonessential_power attribute is set to none. Please include the grid_power_169 attribute and entity ID in order for the card to calculate this value.",
-    "missing_entity": "`Please include the attribute and entity ID"
+    "missing_entity": "`Please include the attribute and entity ID",
+    "cascade": {
+      "meters": "The cascade card needs the power of both meters. Please include grid_ct_power_172 (Z1) and grid_power_169 (Z2)."
+    }
   },
   "config": {
     "title": "Title",
@@ -209,6 +217,15 @@
     "custom_label": "Custom Label",
     "soc_decimal_places": "SOC Decimal Places",
     "center_no_grid": "Center content when Grid is hidden",
+    "load_name": "Load Name",
+    "load_icon": "Load Icon",
+    "meter1_name": "Meter 1 Name (Z1)",
+    "meter2_name": "Meter 2 Name (Z2)",
+    "invert_meter2": "Invert Z2 Values",
+    "day_meter2_import": "Daily Import Z2",
+    "day_meter2_export": "Daily Export Z2",
+    "day_cascade_load_grid": "Daily Load Energy from Grid",
+    "day_cascade_load_solar": "Daily Load Energy from Solar",
     "cat_title": {
       "title": "Title Options",
       "general": "General Options",
@@ -227,7 +244,9 @@
       "gri": "Grid Entities",
       "sensor": "Optional Sensors",
       "bat1": "Battery 1",
-      "bat2": "Battery 2"
+      "bat2": "Battery 2",
+      "cascade": "Cascade Options",
+      "cas": "Cascade Entities"
     },
     "disable_animations": "Disable Flow Animations"
   }

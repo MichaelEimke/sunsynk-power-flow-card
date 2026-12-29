@@ -9,6 +9,7 @@
    :titlesonly:
 
    examples/sunsynk
+   examples/cascade
    examples/ecoflow
    examples/foxess
    examples/goodwe

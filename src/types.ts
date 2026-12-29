@@ -44,6 +44,7 @@ export enum CardStyle {
 	Compact = 'compact',
 	Lite = 'lite',
 	Full = 'full',
+	Cascade = 'cascade',
 }
 
 export enum AutarkyType {
@@ -250,6 +251,14 @@ export interface sunsynkPowerFlowCardConfig extends LovelaceCardConfig {
 		navigate: string;
 		invert_flow: boolean;
 	};
+	cascade: {
+		load_name: string;
+		load_icon: string;
+		meter1_name: string;
+		meter2_name: string;
+		show_daily: boolean;
+		invert_meter2: boolean;
+	};
 	entities: CardConfigEntities;
 }
 
@@ -372,6 +381,10 @@ export interface CardConfigEntities {
 	prog5_charge: string;
 	prog6_charge: string;
 	max_sell_power: string;
+	day_meter2_import: string;
+	day_meter2_export: string;
+	day_cascade_load_grid: string;
+	day_cascade_load_solar: string;
 }
 
 export interface InverterSettings {
@@ -379,6 +392,25 @@ export interface InverterSettings {
 	show?: boolean;
 	charge?: string;
 	capacity: number;
+}
+
+/** Power in W, energy in Wh, null when a required sensor is unavailable. */
+export interface CascadeData {
+	meter1Power: number | null;
+	meter2Power: number | null;
+	loadPower: number | null;
+	loadSolarPower: number | null;
+	loadGridPower: number | null;
+	dayMeter2Import: number | null;
+	dayLoad: number | null;
+	dayLoadSolar: number | null;
+	dayLoadGrid: number | null;
+	meter2Colour: string;
+	loadColour: string;
+	solarColour: string;
+	gridColour: string;
+	meter2LineWidth: number;
+	loadLineWidth: number;
 }
 
 export interface DataDto {
@@ -620,4 +652,5 @@ export interface DataDto {
 	customGridIconColour;
 	maximumSOC;
 	batteryCount;
+	cascade?: CascadeData;
 }
